@@ -5,6 +5,10 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    # A new version waits a week: compromised releases are usually
+    # caught and pulled within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -18,6 +22,10 @@ updates:
   # The Home Assistant test harness (`test(deps)`, no release).
   - package-ecosystem: pip
     directory: /
+    # A new version waits a week: compromised releases are usually
+    # caught and pulled within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -27,6 +35,10 @@ updates:
 
   - package-ecosystem: docker
     directory: /airprint
+    # A new version waits a week: compromised releases are usually
+    # caught and pulled within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
