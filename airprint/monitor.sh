@@ -2,11 +2,7 @@
 set -uo pipefail
 
 QUEUES=/tmp/airprint-queues
-# Which notifications were sent, kept in /data so a restart (every printer
-# edit restarts the add-on) does not send them again after they were dismissed.
-NOTIFIED=/data/airprint-notified
 STATUS=/srv/status.json
-CORE=http://supervisor/core/api
 
 # Print jobs are counted every TICK seconds, so a job for a switched-off printer
 # shows up fast (an automation can switch it on). The full scan - mDNS discovery,
@@ -24,12 +20,9 @@ OID_PAGES=.1.3.6.1.2.1.43.10.2.1.4.1.1
 # shellcheck source=match.sh
 . /match.sh
 
-touch "${NOTIFIED}"
-
-# "Printer needs a driver" is a repair in the integration now. Remove the
-# notification older versions sent, and stop tracking it.
-sed -i '/^nodriver_/d' "${NOTIFIED}"
-FIRST_SCAN=true
+# Notifications are sent by the integration now: the add-on holds no Home
+# Assistant API access. The list of those it sent is no longer needed.
+rm -f /data/airprint-notified
 
 # Logged once per add-on start, not every scan.
 declare -A LOGGED=()
@@ -54,21 +47,13 @@ declare -A KNOWN_HOSTS=()
 # silence evidence of a problem: a printer without SNMP never answers at all.
 declare -A SNMP_SEEN=()
 
-notify() {
-	curl -sS -o /dev/null -m 10 \
-		-H "Authorization: Bearer ${SUPERVISOR_TOKEN}" \
-		-H "Content-Type: application/json" \
-		-X POST -d "$(jq -nc --arg t "$1" --arg m "$2" --arg i "airprint_$3" \
-			'{title:$t, message:$m, notification_id:$i}')" \
-		"${CORE}/services/persistent_notification/create" || true
-}
-
-dismiss() {
-	curl -sS -o /dev/null -m 10 \
-		-H "Authorization: Bearer ${SUPERVISOR_TOKEN}" \
-		-H "Content-Type: application/json" \
-		-X POST -d "$(jq -nc --arg i "airprint_$1" '{notification_id:$i}')" \
-		"${CORE}/services/persistent_notification/dismiss" || true
+# GET from the Supervisor API. The token goes to curl through a file
+# descriptor, never as an argument: any process can read another's arguments
+# (/proc/<pid>/cmdline), including the print filters, which run as lp and
+# parse jobs from anyone on the network.
+supervisor_get() {
+	curl -sS -m 10 -H @<(printf 'Authorization: Bearer %s\n' "${SUPERVISOR_TOKEN}") \
+		"http://supervisor$1" 2>/dev/null
 }
 
 # All status objects in one request. -On prints "OID value" per line, so an
@@ -154,7 +139,7 @@ printer_state() {
 scan() {
 	local found configured="" jobs_by_queue
 	local QUEUE DEVICE LABEL LOCATION DRIVER MATCH URI HOST ADVERTISED SNMP ANSWERED ONLINE PROBLEM JOBS MODEL
-	local TONER SUPPLY PAGES REASONS LEVEL CAPACITY COUNT WHY ROW NAME SERVICE ID
+	local TONER SUPPLY PAGES REASONS LEVEL CAPACITY COUNT ROW SERVICE
 
 	found=$(/discover.sh)
 	jobs_by_queue=$(job_counts)
@@ -180,12 +165,6 @@ scan() {
 			else
 				log_once "noqueue_${QUEUE}" "${LABEL}: could not create the print queue - will keep trying"
 			fi
-		fi
-
-		# In the background: Home Assistant may not be up yet, and this
-		# must not hold up the first status report.
-		if [ "${FIRST_SCAN}" = "true" ]; then
-			dismiss "nodriver_${QUEUE}" &
 		fi
 
 		row "${QUEUE}" "${DEVICE}" "${LABEL}" "${LOCATION}" "${DRIVER}" >> "${QUEUES}.next"
@@ -237,33 +216,15 @@ scan() {
 			--argjson online "${ONLINE}" --argjson problem "${PROBLEM}" --argjson jobs "${JOBS}" \
 			--argjson toner "${TONER}" --argjson pages "${PAGES}" --argjson reasons "${REASONS}" \
 			'. + [{id:$id, device:$device, name:$name, model:$model, driver:$driver, host:$host, online:$online, problem:$problem, jobs:$jobs, toner:$toner, supply:$supply, pages:$pages, reasons:$reasons}]')
-
-		if [ "${PROBLEM}" = "true" ] && [ "${JOBS}" -gt 0 ]; then
-			if ! grep -qx "stuck_${QUEUE}" "${NOTIFIED}"; then
-				echo "stuck_${QUEUE}" >> "${NOTIFIED}"
-				WHY=$(printf '%s' "${REASONS}" | jq -r 'join(", ")')
-				[ -n "${WHY}" ] || WHY="It is usually out of paper, jammed, or showing an error"
-				notify "Printer not accepting jobs" \
-					"**${LABEL}** is refusing print jobs and ${JOBS} job(s) are waiting. ${WHY}." \
-					"stuck_${QUEUE}"
-			fi
-		elif [ "${PROBLEM}" = "false" ]; then
-			if grep -qx "stuck_${QUEUE}" "${NOTIFIED}"; then
-				sed -i "/^stuck_${QUEUE}$/d" "${NOTIFIED}"
-				dismiss "stuck_${QUEUE}"
-			fi
-		fi
 	done < "${QUEUES}"
 
 	mv "${QUEUES}.next" "${QUEUES}"
-	FIRST_SCAN=false
 
 	DISCOVERED="[]"
 
 	while read -r ROW; do
 		[ -n "${ROW}" ] || continue
 		DEVICE=$(printf '%s' "${ROW}" | jq -r '.device')
-		NAME=$(printf '%s' "${ROW}" | jq -r '.name')
 
 		case " ${configured} " in
 		*" ${DEVICE} "*) continue ;;
@@ -279,17 +240,10 @@ scan() {
 		esac
 
 		DISCOVERED=$(printf '%s' "${DISCOVERED}" | jq -c --argjson found "${ROW}" '. + [$found]')
-
-		ID=$(printf '%s' "${DEVICE}" | tr -cs 'A-Za-z0-9' '_')
-		grep -qx "new_${ID}" "${NOTIFIED}" && continue
-		echo "new_${ID}" >> "${NOTIFIED}"
-		notify "New printer found" \
-			"**${NAME}** is on your network but is not set up. Add it under Settings → Devices & Services → AirPrint." \
-			"new_${ID}"
 	done < <(printf '%s' "${found}" | jq -c '.[]')
 
 	# The slug never changes while the add-on runs.
-	[ -n "${SLUG}" ] || SLUG=$(curl -sS -m 10 -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" http://supervisor/addons/self/info 2>/dev/null | jq -r '.data.slug // ""')
+	[ -n "${SLUG}" ] || SLUG=$(supervisor_get /addons/self/info | jq -r '.data.slug // ""')
 }
 
 # Between scans only the job counts change.

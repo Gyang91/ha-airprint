@@ -11,7 +11,7 @@ setup() {
 	OID_PAGES=.1.3.6.1.2.1.43.10.2.1.4.1.1
 	# shellcheck source=../../airprint/match.sh
 	. "${ADDON}/match.sh"
-	load_functions "${ADDON}/monitor.sh" snmp_status error_reasons host_of advertised job_counts printer_state
+	load_functions "${ADDON}/monitor.sh" snmp_status error_reasons host_of advertised job_counts printer_state supervisor_get
 	declare -gA SNMP_SEEN=()
 	fake_bin
 }
@@ -142,4 +142,25 @@ exit 1
 EOF2
 	scan_once socket://10.0.0.5 "$(advertised socket://10.0.0.5 10.0.0.5)"
 	[ "${ONLINE} ${PROBLEM}" = "false false" ]
+}
+
+@test "supervisor_get never puts the token in curl's arguments (readable by any process)" {
+	fake curl <<'EOF2'
+#!/bin/bash
+echo "$*" > "${BATS_TEST_TMPDIR}/argv"
+for ((i = 1; i <= $#; i++)); do
+	if [ "${!i}" = "-H" ]; then
+		j=$((i + 1))
+		case "${!j}" in @*) cat "${!j#@}" > "${BATS_TEST_TMPDIR}/header" ;; esac
+	fi
+done
+echo '{"data":{"slug":"0f9301c3_airprint"}}'
+EOF2
+	SUPERVISOR_TOKEN=secret-token-123
+	run supervisor_get /addons/self/info
+	[ "${status}" -eq 0 ]
+	[[ "${output}" == *"0f9301c3_airprint"* ]]
+	! grep -q "secret-token-123" "${BATS_TEST_TMPDIR}/argv"
+	grep -qx "Authorization: Bearer secret-token-123" "${BATS_TEST_TMPDIR}/header"
+	grep -q "http://supervisor/addons/self/info" "${BATS_TEST_TMPDIR}/argv"
 }

@@ -11,6 +11,7 @@ from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN, SUBENTRY, device_name, label
 from .coordinator import AirPrintCoordinator
+from .notifications import Notifier
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,9 +118,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: AirPrintConfigEntry) -> 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+    notifier = Notifier(hass)
+    await notifier.async_load()
+
     @callback
     def _check() -> None:
         _async_check_drivers(hass, entry)
+        # Only from a full report: after a failed poll the data is stale.
+        if coordinator.last_update_success:
+            notifier.async_update(list(coordinator.data.values()), coordinator.discovered)
 
     _check()
     entry.async_on_unload(coordinator.async_add_listener(_check))

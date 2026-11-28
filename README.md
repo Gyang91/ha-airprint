@@ -310,6 +310,7 @@ Keep **ForceTLS** on: without it iOS lists no printer from the profile when away
 ## Security
 
 - **Who can print:** your home network (the network Home Assistant is in), plus any network you list under **Networks allowed to print**. Nobody else.
+- **What the add-on can reach:** it has no access to Home Assistant's API, so a flaw in the print drivers, which read jobs from anyone on your network, cannot reach the rest of your home. The integration sends the notifications.
 - **Who can change the printer:** pausing it, making it reject jobs, cancelling other people's jobs, searching the network for printers and the admin pages need a signed-in administrator. Phones that may print can only print and manage their own jobs.
 - **Nothing pokes the printer's print port.** Some printers (Canon MFPs especially) wake and beep whenever anything connects to port 9100. Status comes from SNMP and the printer is found from its Bonjour advert (or, added by IP, its model is read over SNMP), so only a real print job connects there.
 - **Nothing is opened to the internet.** For printing away from home, use a VPN ([above](#printing-over-a-vpn)) and open only TCP 631 to Home Assistant in your firewall.
