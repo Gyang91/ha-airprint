@@ -71,3 +71,21 @@ async def test_fix_for_a_removed_printer(hass, aioclient_mock, status, addon):
     manager, result = await _start(hass)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "printer_removed"
+
+
+async def test_fix_saves_a_sha256(hass, aioclient_mock, status, addon):
+    entry = await _setup_without_driver(hass, aioclient_mock, status)
+    sha256 = "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    url = "https://cdn.example.com/drivers/canon_amd64.deb"
+
+    manager, result = await _start(hass)
+    result = await manager.async_configure(result["flow_id"], {"driver": url, "driver_sha256": "123"})
+    assert result["errors"] == {"driver_sha256": "driver_sha256"}
+
+    result = await manager.async_configure(result["flow_id"], {"driver": url, "driver_sha256": sha256})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    (subentry,) = entry.subentries.values()
+    assert subentry.data["driver_sha256"] == sha256
+    assert addon.options["printers"][0]["driver_sha256"] == sha256

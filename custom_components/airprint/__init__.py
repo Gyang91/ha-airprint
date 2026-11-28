@@ -38,6 +38,8 @@ def _printer(data: dict) -> dict:
 
     if data.get("driver"):
         printer["driver"] = data["driver"]
+        if data.get("driver_sha256"):
+            printer["driver_sha256"] = data["driver_sha256"]
 
     return printer
 

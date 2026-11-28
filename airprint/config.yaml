@@ -29,5 +29,6 @@ schema:
       location: str?
       device: str?
       driver: url?
+      driver_sha256: match(^[0-9a-f]{64}$)?
   networks:
     - match(^[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}$)

@@ -10,9 +10,18 @@ DOWNLOADED="${DRIVERS}/.downloaded"
 mkdir -p "${DRIVERS}" "${WORK}"
 touch "${DOWNLOADED}"
 
+# Fields between jq and read: never tabs, an empty SHA-256 would collapse.
+SEP=$'\x1f'
+
+# matches FILE SHA256 -> true when no SHA-256 is set, or the file has it.
+matches() {
+	[ -z "$2" ] && return 0
+	[ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ]
+}
+
 WANTED=""
 
-while read -r url; do
+while IFS="${SEP}" read -r url sha256; do
 	[ -n "${url}" ] || continue
 
 	path="${url%%[?#]*}"
@@ -32,7 +41,10 @@ while read -r url; do
 	WANTED="${WANTED}${name}"$'\n'
 
 	if [ -f "${file}" ]; then
-		continue
+		matches "${file}" "${sha256}" && continue
+		# Downloaded before the SHA-256 was set or changed: fetch it again.
+		echo "[airprint] ${name} does not match its SHA-256, downloading it again"
+		rm -f "${file}" "${WORK}/${name}.extracted"
 	fi
 
 	# Installed as root, so an https link must not be redirected to http.
@@ -51,8 +63,17 @@ while read -r url; do
 		rm -f "${file}.part"
 		continue
 	fi
+	if ! matches "${file}.part" "${sha256}"; then
+		echo "[airprint] ${name} does not match the SHA-256 set for it; not installed"
+		rm -f "${file}.part"
+		continue
+	fi
 	mv "${file}.part" "${file}"
-done < <(jq -r '[(.printers // [])[].driver] | map(select(. != null and . != "")) | unique | .[]' "${OPTIONS}")
+done < <(jq -r --arg sep "${SEP}" '
+	[(.printers // [])[] | select((.driver // "") != "")]
+	| group_by(.driver)
+	| map(.[0].driver + $sep + ([.[].driver_sha256 // "" | select(. != "")] | first // ""))
+	| .[]' "${OPTIONS}")
 
 while read -r stale; do
 	[ -n "${stale}" ] || continue

@@ -187,13 +187,21 @@ The free driver set is bundled — over 11,000 drivers (Gutenprint, brlaser, foo
 
 **If your printer needs a driver from its manufacturer**, supply it yourself — vendor drivers are proprietary and cannot be shipped with the add-on. Two ways:
 
-**Give Home Assistant a link to it.** If no driver is matched when you add the printer, you are asked for one. Paste a link and it is downloaded, cached and installed — it belongs to that printer. To add, change or remove it later: Settings → Devices & services → AirPrint → **Edit printer** → **Driver file URL**.
+**Give Home Assistant a link to it.** If no driver is matched when you add the printer, you are asked for one. Paste a link and it is downloaded, cached and installed — it belongs to that printer. To add, change or remove it later: Settings → Devices & services → AirPrint → **Edit printer** → **Driver file URL** (and **Driver SHA-256**).
 
 Skip it and the printer is still added, but its **Status** reads `No driver` and Home Assistant raises a repair until you supply one. Select **Fix** on the repair (Settings → System → Repairs) and paste the link there.
 
 A `.deb`, a `.ppd` or a vendor `.tar.gz` all work — for a tarball, the packages inside that match your architecture are found and installed. Change the link and the old file is cleaned up.
 
 The link must be **https** (the driver is installed with full rights, so it must not be swapped on the way) and end in the file's name: `.deb`, `.ppd`, `.ppd.gz`, `.tar.gz` or `.tgz`. Any such link works, so **host the driver yourself** if you can. Vendor links are usually version-pinned and break when the vendor ships an update. (A plain `http` link saved before this check keeps working; the add-on's log warns about it.)
+
+**Driver SHA-256** (optional, next to the link) pins the exact file. https stops the file being swapped on the way; this also stops a changed file on the server being installed. Get it with `sha256sum <file>` on the file you checked. A download that does not match is not installed, and the log says so:
+
+```
+[airprint] linux-UFRII-drv-v630-m17n-10.tar.gz does not match the SHA-256 set for it; not installed
+```
+
+When you replace the file, set the new SHA-256 too. Leave it empty to skip the check.
 
 **Or drop the file in.** Put a `.deb`, `.ppd` or `.tar.gz` into `/share/airprint/drivers` (Home Assistant's *share* folder, reachable with the Samba or File Editor add-on). It is installed on start.
 

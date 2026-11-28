@@ -54,3 +54,16 @@ def driver_error(url: str, current: str = "") -> str | None:
         return "driver_file"
 
     return None
+
+
+def driver_checksum(value: str) -> str:
+    """The SHA-256 as stored: no spaces, lower case."""
+    return value.strip().lower()
+
+
+def checksum_error(value: str) -> str | None:
+    """Return why a driver SHA-256 cannot be used, or None if it can (or is empty)."""
+    value = driver_checksum(value)
+    if value and not re.fullmatch(r"[0-9a-f]{64}", value):
+        return "driver_sha256"
+    return None
