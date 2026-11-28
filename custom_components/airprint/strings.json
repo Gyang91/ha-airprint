@@ -28,7 +28,7 @@
       },
       "driver": {
         "title": "{name} needs a driver",
-        "description": "No driver for **{name}** is available, so it cannot print yet.\n\nMost printers are matched automatically; yours needs one from its manufacturer. Paste a link to the driver — a `.deb`, a `.ppd`, or the vendor's `.tar.gz`.\n\nYou can leave this empty and add it later: open the printer under Settings → Devices & services → AirPrint, choose **Edit printer** and paste the link into **Driver file URL**.",
+        "description": "No driver for **{name}** is available, so it cannot print yet.\n\nMost printers are matched automatically; yours needs one from its manufacturer. Paste a link to the driver — a `.deb`, a `.ppd`, or the vendor's `.tar.gz`.\n\nYou can leave this empty and add it later: under Settings → Devices & services → AirPrint, select the gear icon ⚙️ in the printer's row and paste the link into **Driver file URL**.",
         "data": {
           "driver": "Driver file URL",
           "driver_sha256": "Driver SHA-256"
@@ -95,7 +95,7 @@
         },
         "driver": {
           "title": "{name} needs a driver",
-          "description": "No driver for **{name}** is available, so it cannot print yet.\n\nMost printers are matched automatically; yours needs one from its manufacturer. Paste a link to the driver — a `.deb`, a `.ppd`, or the vendor's `.tar.gz`.\n\nYou can leave this empty and add it later: open the printer under Settings → Devices & services → AirPrint, choose **Edit printer** and paste the link into **Driver file URL**.",
+          "description": "No driver for **{name}** is available, so it cannot print yet.\n\nMost printers are matched automatically; yours needs one from its manufacturer. Paste a link to the driver — a `.deb`, a `.ppd`, or the vendor's `.tar.gz`.\n\nYou can leave this empty and add it later: under Settings → Devices & services → AirPrint, select the gear icon ⚙️ in the printer's row and paste the link into **Driver file URL**.",
           "data": {
             "driver": "Driver file URL",
             "driver_sha256": "Driver SHA-256"
