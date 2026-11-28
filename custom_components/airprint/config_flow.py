@@ -24,7 +24,18 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .const import DEFAULT_ICON, DEFAULT_PORT, DOMAIN, ICONS, SUBENTRY, device_name, driver_error, label
+from .const import (
+    DEFAULT_ICON,
+    DEFAULT_PORT,
+    DOMAIN,
+    ICONS,
+    SUBENTRY,
+    checksum_error,
+    device_name,
+    driver_checksum,
+    driver_error,
+    label,
+)
 from .coordinator import async_fetch_status
 
 # The add-on and Home Assistant both run on the host network, so a manual
@@ -36,7 +47,35 @@ def driver_field() -> TextSelector:
     return TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 
 
-DRIVER_SCHEMA = vol.Schema({vol.Optional("driver"): driver_field()})
+def driver_fields(required: bool = False) -> dict[Any, Any]:
+    """The driver link and its optional SHA-256, as form fields."""
+    link = vol.Required("driver") if required else vol.Optional("driver")
+    return {link: driver_field(), vol.Optional("driver_sha256"): TextSelector()}
+
+
+DRIVER_SCHEMA = vol.Schema(driver_fields())
+
+
+def driver_input(
+    user_input: dict[str, Any], current: dict[str, Any] | None = None
+) -> tuple[dict[str, str], dict[str, str]]:
+    """The driver fields as stored, and the errors to show for them.
+
+    A field the user cleared is left out of the form's data, so a missing
+    field means empty. Without a link there is nothing to check, so the
+    SHA-256 goes with it.
+    """
+    current = current or {}
+    url = user_input.get("driver", "").strip()
+    checksum = driver_checksum(user_input.get("driver_sha256", "")) if url else ""
+
+    errors = {}
+    if error := driver_error(url, current.get("driver", "")):
+        errors["driver"] = error
+    if error := checksum_error(checksum):
+        errors["driver_sha256"] = error
+
+    return {"driver": url, "driver_sha256": checksum}, errors
 
 
 def printer_schema(discovered: list[dict], editing: bool = False) -> vol.Schema:
@@ -65,7 +104,7 @@ def printer_schema(discovered: list[dict], editing: bool = False) -> vol.Schema:
     )
 
     if editing:
-        fields[vol.Optional("driver")] = driver_field()
+        fields.update(driver_fields())
 
     return vol.Schema(fields)
 
@@ -86,6 +125,7 @@ def printer_suggested(discovered: list[dict], current: dict[str, Any] | None = N
         "location": current.get("location", ""),
         "icon": current.get("icon", DEFAULT_ICON),
         "driver": current.get("driver", ""),
+        "driver_sha256": current.get("driver_sha256", ""),
     }
 
 
@@ -113,6 +153,7 @@ def printer_data(
         "name": name,
         "device": device or "",
         "driver": user_input.get("driver", current.get("driver", "")).strip(),
+        "driver_sha256": user_input.get("driver_sha256", current.get("driver_sha256", "")),
         "location": user_input.get("location", ""),
         "discovered_name": discovered_name,
     }
@@ -164,11 +205,9 @@ class PrinterSteps:
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            url = user_input.get("driver", "").strip()
-            if error := driver_error(url):
-                errors["driver"] = error
-            else:
-                return self._finish({**self._printer, "driver": url})
+            driver, errors = driver_input(user_input)
+            if not errors:
+                return self._finish({**self._printer, **driver})
 
         return self.async_show_form(
             step_id="driver",
@@ -293,12 +332,9 @@ class PrinterSubentryFlow(PrinterSteps, ConfigSubentryFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            # A cleared field is left out of the form's data: no driver.
-            user_input = {**user_input, "driver": user_input.get("driver", "")}
-            if error := driver_error(user_input["driver"], current.get("driver", "")):
-                errors["driver"] = error
-            else:
-                printer = printer_data(user_input, self._discovered, current)
+            driver, errors = driver_input(user_input, current)
+            if not errors:
+                printer = printer_data({**user_input, **driver}, self._discovered, current)
                 return self.async_update_and_abort(
                     self._get_entry(), subentry, title=label(printer), data=printer
                 )

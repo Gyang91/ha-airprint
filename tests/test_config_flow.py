@@ -7,7 +7,7 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from custom_components.airprint.const import DOMAIN, driver_error
+from custom_components.airprint.const import DOMAIN, checksum_error, driver_error
 
 from .conftest import DEVICE, HOST, OTHER, PORT, URL
 from .test_entities import entry_with_printer
@@ -76,6 +76,7 @@ async def test_zeroconf_adds_printer(hass, aioclient_mock):
         "name": "HP Laser MFP 131 133 135-138",
         "device": DEVICE,
         "driver": "",
+        "driver_sha256": "",
         "location": "Office",
         "discovered_name": "HP Laser MFP 131 133 135-138",
     }
@@ -205,3 +206,89 @@ async def test_add_printer_subentry(hass, aioclient_mock, status, addon):
     canon = next(p for p in addon.options["printers"] if p["name"] == "Canon")
     assert canon == {"name": "Canon", "location": "", "device": OTHER, "driver": "https://cdn.example.com/canon.ppd"}
     addon.async_restart_addon.assert_called()
+
+
+SHA256 = "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+
+
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [
+        ("", None),
+        (SHA256, None),
+        (f"  {SHA256.upper()} ", None),
+        (SHA256[:-1], "driver_sha256"),
+        (SHA256 + "0", "driver_sha256"),
+        ("g" * 64, "driver_sha256"),
+        (f"sha256:{SHA256}", "driver_sha256"),
+    ],
+)
+def test_checksum_error(value, error):
+    assert checksum_error(value) == error
+
+
+async def test_reconfigure_saves_a_normalised_sha256(hass, feed, addon):
+    entry = await _setup(hass, feed)
+    url = "https://x.example.com/a.deb"
+
+    result = await _reconfigure(
+        hass, entry, {"name": "HP Laser", "driver": url, "driver_sha256": f" {SHA256.upper()} "}
+    )
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    (subentry,) = entry.subentries.values()
+    assert subentry.data["driver_sha256"] == SHA256
+    assert addon.options["printers"][0]["driver"] == url
+    assert addon.options["printers"][0]["driver_sha256"] == SHA256
+
+
+async def test_reconfigure_rejects_a_malformed_sha256(hass, feed, addon):
+    entry = await _setup(hass, feed)
+
+    result = await _reconfigure(
+        hass, entry, {"name": "HP Laser", "driver": "https://x.example.com/a.deb", "driver_sha256": "abc"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"driver_sha256": "driver_sha256"}
+
+
+async def test_clearing_the_link_clears_its_sha256(hass, feed, addon):
+    entry = await _setup(hass, feed)
+    (subentry,) = entry.subentries.values()
+    hass.config_entries.async_update_subentry(
+        entry, subentry,
+        data={**subentry.data, "driver": "https://x.example.com/a.deb", "driver_sha256": SHA256},
+    )
+    await hass.async_block_till_done()
+
+    # The SHA-256 is left in the form, the link is cleared: nothing to check.
+    result = await _reconfigure(hass, entry, {"name": "HP Laser", "driver_sha256": SHA256})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    (subentry,) = entry.subentries.values()
+    assert subentry.data["driver"] == ""
+    assert subentry.data["driver_sha256"] == ""
+    assert "driver_sha256" not in addon.options["printers"][0]
+
+
+async def test_add_printer_with_a_sha256(hass, aioclient_mock, status, addon):
+    status["discovered"] = [NO_DRIVER]
+    aioclient_mock.get(URL, json=status)
+    entry = await _setup(hass, None)
+
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "printer"), context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"name": "Canon"})
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"driver": "https://cdn.example.com/canon.ppd", "driver_sha256": "nope"}
+    )
+    assert result["errors"] == {"driver_sha256": "driver_sha256"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"driver": "https://cdn.example.com/canon.ppd", "driver_sha256": SHA256}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    canon = next(p for p in addon.options["printers"] if p["name"] == "Canon")
+    assert canon["driver_sha256"] == SHA256

@@ -69,3 +69,57 @@ options() {
 	[ ! -f "${AIRPRINT_TEST_DRIVERS}/old.ppd" ]
 	[ -f "${AIRPRINT_TEST_DRIVERS}/new.ppd" ]
 }
+
+# The fake curl downloads "data\n".
+DATA_SHA256=6667b2d1aab6a00caa5aee5af8ad9f1465e567abf1c209d15727d57b3e8f6e5f
+OTHER_SHA256=0000000000000000000000000000000000000000000000000000000000000000
+
+printer_with_sha256() {
+	jq -n --arg url "$1" --arg sha "$2" '{printers: [{name: "P", driver: $url, driver_sha256: $sha}]}' > "${AIRPRINT_TEST_OPTIONS}"
+}
+
+@test "a driver that matches its SHA-256 is kept" {
+	printer_with_sha256 "https://cdn.example.com/canon.ppd" "${DATA_SHA256}"
+	run bash "${ADDON}/drivers.sh"
+	[ "${status}" -eq 0 ]
+	[ -f "${AIRPRINT_TEST_DRIVERS}/canon.ppd" ]
+	grep -q "canon.ppd" "${BATS_TEST_TMPDIR}/installed"
+}
+
+@test "a driver that does not match its SHA-256 is not installed" {
+	printer_with_sha256 "https://cdn.example.com/canon.ppd" "${OTHER_SHA256}"
+	run bash "${ADDON}/drivers.sh"
+	[ "${status}" -eq 0 ]
+	[[ "${output}" == *"canon.ppd does not match the SHA-256 set for it; not installed"* ]]
+	[ ! -e "${AIRPRINT_TEST_DRIVERS}/canon.ppd" ]
+	[ ! -e "${AIRPRINT_TEST_DRIVERS}/canon.ppd.part" ]
+	[ ! -f "${BATS_TEST_TMPDIR}/installed" ]
+}
+
+@test "a cached driver that matches its SHA-256 is not downloaded again" {
+	mkdir -p "${AIRPRINT_TEST_DRIVERS}"
+	printf 'data\n' > "${AIRPRINT_TEST_DRIVERS}/canon.ppd"
+	printer_with_sha256 "https://cdn.example.com/canon.ppd" "${DATA_SHA256}"
+	run bash "${ADDON}/drivers.sh"
+	[ ! -f "${BATS_TEST_TMPDIR}/curl" ]
+	grep -q "canon.ppd" "${BATS_TEST_TMPDIR}/installed"
+}
+
+@test "a cached driver that does not match its SHA-256 is downloaded again" {
+	mkdir -p "${AIRPRINT_TEST_DRIVERS}"
+	printf 'old\n' > "${AIRPRINT_TEST_DRIVERS}/canon.ppd"
+	printer_with_sha256 "https://cdn.example.com/canon.ppd" "${DATA_SHA256}"
+	run bash "${ADDON}/drivers.sh"
+	[[ "${output}" == *"canon.ppd does not match its SHA-256, downloading it again"* ]]
+	grep -q "canon.ppd" "${BATS_TEST_TMPDIR}/curl"
+	[ "$(cat "${AIRPRINT_TEST_DRIVERS}/canon.ppd")" = "data" ]
+}
+
+@test "the SHA-256 of a link shared by two printers is the one that is set" {
+	jq -n --arg sha "${OTHER_SHA256}" '{printers: [
+		{name: "A", driver: "https://cdn.example.com/canon.ppd"},
+		{name: "B", driver: "https://cdn.example.com/canon.ppd", driver_sha256: $sha}]}' > "${AIRPRINT_TEST_OPTIONS}"
+	run bash "${ADDON}/drivers.sh"
+	[[ "${output}" == *"canon.ppd does not match the SHA-256 set for it"* ]]
+	[ ! -e "${AIRPRINT_TEST_DRIVERS}/canon.ppd" ]
+}

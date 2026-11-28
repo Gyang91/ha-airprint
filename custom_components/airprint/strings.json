@@ -30,10 +30,12 @@
         "title": "{name} needs a driver",
         "description": "No driver for **{name}** is available, so it cannot print yet.\n\nMost printers are matched automatically; yours needs one from its manufacturer. Paste a link to the driver — a `.deb`, a `.ppd`, or the vendor's `.tar.gz`.\n\nYou can leave this empty and add it later: open the printer under Settings → Devices & services → AirPrint, choose **Edit printer** and paste the link into **Driver file URL**.",
         "data": {
-          "driver": "Driver file URL"
+          "driver": "Driver file URL",
+          "driver_sha256": "Driver SHA-256"
         },
         "data_description": {
-          "driver": "A direct link to the driver file. Host it yourself if you can — vendor links break when they publish an update."
+          "driver": "A direct link to the driver file. Host it yourself if you can — vendor links break when they publish an update.",
+          "driver_sha256": "Optional. The file's SHA-256 checksum: a download that does not match is not installed. Set it again when you replace the file."
         }
       }
     },
@@ -42,7 +44,8 @@
     },
     "error": {
       "driver_https": "Use an https:// link. The driver is installed with full rights, so it must not be downloaded over plain http.",
-      "driver_file": "Link to the driver file itself: the link must end in .deb, .ppd, .ppd.gz, .tar.gz or .tgz."
+      "driver_file": "Link to the driver file itself: the link must end in .deb, .ppd, .ppd.gz, .tar.gz or .tgz.",
+      "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`."
     }
   },
   "config_subentries": {
@@ -77,24 +80,28 @@
             "device": "Printer",
             "location": "Location",
             "icon": "Icon",
-            "driver": "Driver file URL"
+            "driver": "Driver file URL",
+            "driver_sha256": "Driver SHA-256"
           },
           "data_description": {
             "name": "Printer name. Default: {default}",
             "device": "Which printer on your network to print to.",
             "location": "Printer location. Optional.",
             "icon": "Shown in front of the name.",
-            "driver": "Only needed if no driver was matched for this printer. Optional."
+            "driver": "Only needed if no driver was matched for this printer. Optional.",
+            "driver_sha256": "Optional. The file's SHA-256 checksum: a download that does not match is not installed. Set it again when you replace the file."
           }
         },
         "driver": {
           "title": "{name} needs a driver",
           "description": "No driver for **{name}** is available, so it cannot print yet.\n\nMost printers are matched automatically; yours needs one from its manufacturer. Paste a link to the driver — a `.deb`, a `.ppd`, or the vendor's `.tar.gz`.\n\nYou can leave this empty and add it later: open the printer under Settings → Devices & services → AirPrint, choose **Edit printer** and paste the link into **Driver file URL**.",
           "data": {
-            "driver": "Driver file URL"
+            "driver": "Driver file URL",
+            "driver_sha256": "Driver SHA-256"
           },
           "data_description": {
-            "driver": "A direct link to the driver file. Host it yourself if you can — vendor links break when they publish an update."
+            "driver": "A direct link to the driver file. Host it yourself if you can — vendor links break when they publish an update.",
+            "driver_sha256": "Optional. The file's SHA-256 checksum: a download that does not match is not installed. Set it again when you replace the file."
           }
         }
       },
@@ -104,7 +111,8 @@
       },
       "error": {
         "driver_https": "Use an https:// link. The driver is installed with full rights, so it must not be downloaded over plain http.",
-        "driver_file": "Link to the driver file itself: the link must end in .deb, .ppd, .ppd.gz, .tar.gz or .tgz."
+        "driver_file": "Link to the driver file itself: the link must end in .deb, .ppd, .ppd.gz, .tar.gz or .tgz.",
+        "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`."
       }
     }
   },
@@ -117,17 +125,20 @@
             "title": "Add a driver for {name}",
             "description": "Home Assistant has no driver for **{name}**, so it cannot print.\n\nMost printers are matched automatically; yours needs a driver from its manufacturer. Paste a link to it — a `.deb`, a `.ppd`, or the vendor's `.tar.gz`. The add-on restarts and installs it.",
             "data": {
-              "driver": "Driver file URL"
+              "driver": "Driver file URL",
+              "driver_sha256": "Driver SHA-256"
             },
             "data_description": {
-              "driver": "An https link to the driver file itself. Host it yourself if you can — vendor links break when they publish an update."
+              "driver": "An https link to the driver file itself. Host it yourself if you can — vendor links break when they publish an update.",
+              "driver_sha256": "Optional. The file's SHA-256 checksum: a download that does not match is not installed. Set it again when you replace the file."
             }
           }
         },
         "error": {
           "driver_https": "Use an https:// link. The driver is installed with full rights, so it must not be downloaded over plain http.",
           "driver_file": "Link to the driver file itself: the link must end in .deb, .ppd, .ppd.gz, .tar.gz or .tgz.",
-          "driver_required": "Paste the link to the driver file."
+          "driver_required": "Paste the link to the driver file.",
+          "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`."
         },
         "abort": {
           "printer_removed": "This printer is no longer set up."
