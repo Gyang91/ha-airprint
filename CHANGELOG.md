@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.16.0](https://github.com/Gyang91/ha-airprint/compare/v1.15.7...v1.16.0) (2026-11-28)
+
+
+### Features
+
+* Optional SHA-256 for a printer's driver file ([d12a665](https://github.com/Gyang91/ha-airprint/commit/d12a6655ef149cdd82fbc27fea83a517878af8d2))
+
+
+### Bug Fixes
+
+* Driver SHA-256 error text that hassfest rejected as HTML ([2bbb4d9](https://github.com/Gyang91/ha-airprint/commit/2bbb4d96c93033aa0374940ed45b8479eba2d1a5))
+* Refuse a driver SHA-256 the add-on is too old to check ([e16811e](https://github.com/Gyang91/ha-airprint/commit/e16811e3e7a684e9ac757cd3fe17f48bf78c62e5))
+* Take Home Assistant API access away from the add-on ([5cbb8c9](https://github.com/Gyang91/ha-airprint/commit/5cbb8c9fdb9ea6e32241a793c41c8854a2164e80))
+
 ## [1.15.7](https://github.com/Gyang91/ha-airprint/compare/v1.15.6...v1.15.7) (2026-11-23)
 
 
