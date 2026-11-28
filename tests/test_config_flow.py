@@ -292,3 +292,33 @@ async def test_add_printer_with_a_sha256(hass, aioclient_mock, status, addon):
 
     canon = next(p for p in addon.options["printers"] if p["name"] == "Canon")
     assert canon["driver_sha256"] == SHA256
+
+
+async def test_a_new_sha256_waits_for_the_addon_to_update(hass, feed, addon):
+    """An older add-on would reject the option and break setup: the form says so."""
+    entry = await _setup(hass, feed)
+    addon.version = "0.0.1"
+    before = [dict(p) for p in addon.options["printers"]]
+
+    result = await _reconfigure(
+        hass, entry, {"name": "HP Laser", "driver": "https://x.example.com/a.deb", "driver_sha256": SHA256}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"driver_sha256": "driver_sha256_addon"}
+    assert addon.options["printers"] == before
+
+
+async def test_a_saved_sha256_is_not_checked_against_the_addon_again(hass, feed, addon):
+    entry = await _setup(hass, feed)
+    (subentry,) = entry.subentries.values()
+    url = "https://x.example.com/a.deb"
+    hass.config_entries.async_update_subentry(
+        entry, subentry, data={**subentry.data, "driver": url, "driver_sha256": SHA256}
+    )
+    await hass.async_block_till_done()
+    addon.version = "0.0.1"
+
+    result = await _reconfigure(
+        hass, entry, {"name": "HP Laser", "location": "Office", "driver": url, "driver_sha256": SHA256}
+    )
+    assert result["reason"] == "reconfigure_successful"

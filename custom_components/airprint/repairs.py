@@ -9,7 +9,7 @@ from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
 
-from .config_flow import driver_fields, driver_input
+from .config_flow import async_driver_input, driver_fields
 from .const import SUBENTRY
 
 
@@ -49,7 +49,10 @@ class DriverRepairFlow(RepairsFlow):
 
         errors: dict[str, str] = {}
         if user_input is not None:
-            driver, errors = driver_input(user_input)
+            coordinator = getattr(entry, "runtime_data", None)
+            driver, errors = await async_driver_input(
+                self.hass, coordinator.slug if coordinator else None, user_input
+            )
             if not driver["driver"]:
                 errors["driver"] = "driver_required"
             if not errors:

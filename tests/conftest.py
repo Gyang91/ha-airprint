@@ -5,6 +5,9 @@ the Supervisor mocked."""
 from __future__ import annotations
 
 import copy
+import json
+from contextlib import ExitStack
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -74,8 +77,13 @@ def addon():
     manager = MagicMock()
     manager.options = {"printers": [dict(OPTION)], "networks": []}
 
+    # The add-on is as new as the integration unless a test says otherwise.
+    manager.version = json.loads(
+        (Path(__file__).parent.parent / "custom_components/airprint/manifest.json").read_text()
+    )["version"]
+
     async def info():
-        return MagicMock(options=copy.deepcopy(manager.options))
+        return MagicMock(options=copy.deepcopy(manager.options), version=manager.version)
 
     async def set_options(options):
         manager.options = copy.deepcopy(options)
@@ -99,5 +107,12 @@ def addon():
 
         target = patch.object(AirPrintCoordinator, "_supervisor", supervisor)
 
-    with target:
+    from custom_components.airprint import coordinator
+
+    with ExitStack() as stack:
+        stack.enter_context(target)
+        if hasattr(coordinator, "_addon_manager"):
+            stack.enter_context(
+                patch.object(coordinator, "_addon_manager", return_value=manager)
+            )
         yield manager
