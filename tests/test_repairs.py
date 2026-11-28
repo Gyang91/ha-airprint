@@ -89,3 +89,15 @@ async def test_fix_saves_a_sha256(hass, aioclient_mock, status, addon):
     (subentry,) = entry.subentries.values()
     assert subentry.data["driver_sha256"] == sha256
     assert addon.options["printers"][0]["driver_sha256"] == sha256
+
+
+async def test_fix_refuses_a_sha256_the_addon_is_too_old_for(hass, aioclient_mock, status, addon):
+    await _setup_without_driver(hass, aioclient_mock, status)
+    addon.version = "0.0.1"
+
+    manager, result = await _start(hass)
+    result = await manager.async_configure(
+        result["flow_id"],
+        {"driver": "https://cdn.example.com/canon_amd64.deb", "driver_sha256": "a" * 64},
+    )
+    assert result["errors"] == {"driver_sha256": "driver_sha256_addon"}

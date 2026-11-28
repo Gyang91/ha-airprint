@@ -201,7 +201,7 @@ The link must be **https** (the driver is installed with full rights, so it must
 [airprint] linux-UFRII-drv-v630-m17n-10.tar.gz does not match the SHA-256 set for it; not installed
 ```
 
-When you replace the file, set the new SHA-256 too. Leave it empty to skip the check.
+When you replace the file, set the new SHA-256 too. Leave it empty to skip the check. The add-on must be up to date to check it; the form says so if it is not.
 
 **Or drop the file in.** Put a `.deb`, `.ppd` or `.tar.gz` into `/share/airprint/drivers` (Home Assistant's *share* folder, reachable with the Samba or File Editor add-on). It is installed on start.
 

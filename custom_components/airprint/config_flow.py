@@ -36,7 +36,7 @@ from .const import (
     driver_error,
     label,
 )
-from .coordinator import async_fetch_status
+from .coordinator import async_addon_is_current, async_fetch_status
 
 # The add-on and Home Assistant both run on the host network, so a manual
 # setup on the same machine reaches the status feed here.
@@ -76,6 +76,27 @@ def driver_input(
         errors["driver_sha256"] = error
 
     return {"driver": url, "driver_sha256": checksum}, errors
+
+
+async def async_driver_input(
+    hass: Any, slug: str | None, user_input: dict[str, Any], current: dict[str, Any] | None = None
+) -> tuple[dict[str, str], dict[str, str]]:
+    """driver_input, refusing a new SHA-256 the add-on is too old to check.
+
+    An add-on older than this integration rejects the option outright, which
+    would leave the whole integration failing to set up. The form says so
+    instead, and nothing is sent.
+    """
+    driver, errors = driver_input(user_input, current)
+    checksum = driver["driver_sha256"]
+    if (
+        checksum
+        and "driver_sha256" not in errors
+        and checksum != (current or {}).get("driver_sha256", "")
+        and not await async_addon_is_current(hass, slug)
+    ):
+        errors["driver_sha256"] = "driver_sha256_addon"
+    return driver, errors
 
 
 def printer_schema(discovered: list[dict], editing: bool = False) -> vol.Schema:
@@ -172,6 +193,7 @@ class PrinterSteps:
     """
 
     _discovered: list[dict]
+    _slug: str | None = None
     _printer: dict[str, Any] | None = None
 
     def _finish(self, printer: dict[str, Any]) -> Any:
@@ -205,7 +227,7 @@ class PrinterSteps:
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            driver, errors = driver_input(user_input)
+            driver, errors = await async_driver_input(self.hass, self._slug, user_input)
             if not errors:
                 return self._finish({**self._printer, **driver})
 
@@ -248,6 +270,7 @@ class AirPrintConfigFlow(PrinterSteps, ConfigFlow, domain=DOMAIN):
 
         status = await self._async_status()
         self._discovered = status.get("discovered", [])
+        self._slug = status.get("slug") or None
         printers = status.get("printers", [])
 
         if self._discovered:
@@ -311,6 +334,10 @@ class PrinterSubentryFlow(PrinterSteps, ConfigSubentryFlow):
     def _discovered(self) -> list[dict]:
         return self._get_entry().runtime_data.discovered
 
+    @property
+    def _slug(self) -> str | None:
+        return self._get_entry().runtime_data.slug
+
     def _finish(self, printer: dict[str, Any]) -> SubentryFlowResult:
         return self.async_create_entry(
             title=label(printer),
@@ -332,7 +359,9 @@ class PrinterSubentryFlow(PrinterSteps, ConfigSubentryFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            driver, errors = driver_input(user_input, current)
+            driver, errors = await async_driver_input(
+                self.hass, self._slug, user_input, current
+            )
             if not errors:
                 printer = printer_data({**user_input, **driver}, self._discovered, current)
                 return self.async_update_and_abort(

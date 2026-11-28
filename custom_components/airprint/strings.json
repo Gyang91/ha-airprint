@@ -45,7 +45,8 @@
     "error": {
       "driver_https": "Use an https:// link. The driver is installed with full rights, so it must not be downloaded over plain http.",
       "driver_file": "Link to the driver file itself: the link must end in .deb, .ppd, .ppd.gz, .tar.gz or .tgz.",
-      "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`."
+      "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`.",
+      "driver_sha256_addon": "The AirPrint add-on must be updated to this integration's version before it can check a SHA-256 (Settings → Apps → AirPrint → Update). Or leave this empty for now."
     }
   },
   "config_subentries": {
@@ -112,7 +113,8 @@
       "error": {
         "driver_https": "Use an https:// link. The driver is installed with full rights, so it must not be downloaded over plain http.",
         "driver_file": "Link to the driver file itself: the link must end in .deb, .ppd, .ppd.gz, .tar.gz or .tgz.",
-        "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`."
+        "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`.",
+        "driver_sha256_addon": "The AirPrint add-on must be updated to this integration's version before it can check a SHA-256 (Settings → Apps → AirPrint → Update). Or leave this empty for now."
       }
     }
   },
@@ -138,7 +140,8 @@
           "driver_https": "Use an https:// link. The driver is installed with full rights, so it must not be downloaded over plain http.",
           "driver_file": "Link to the driver file itself: the link must end in .deb, .ppd, .ppd.gz, .tar.gz or .tgz.",
           "driver_required": "Paste the link to the driver file.",
-          "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`."
+          "driver_sha256": "A SHA-256 is 64 characters, 0-9 and a-f. Copy it from `sha256sum <file>`.",
+          "driver_sha256_addon": "The AirPrint add-on must be updated to this integration's version before it can check a SHA-256 (Settings → Apps → AirPrint → Update). Or leave this empty for now."
         },
         "abort": {
           "printer_removed": "This printer is no longer set up."
