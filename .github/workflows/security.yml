@@ -4,7 +4,10 @@ name: Security
 # - Fails on fixed-upstream HIGH/CRITICAL findings: those are fixed by
 #   rebuilding the image (the Dockerfile applies Debian's security updates).
 # - Runs weekly, because new CVEs appear in an image that did not change.
-# - Reports go to Security > Code scanning.
+# - HIGH/CRITICAL findings go to Security > Code scanning, fixable or not,
+#   so the unfixed network-facing ones stay visible. LOW/MEDIUM are left out:
+#   a Debian image carries a thousand of them, nearly all without a fix, and
+#   they buried anything worth acting on.
 # - Release calls it on the image it just published (workflow_call): the
 #   release pull request's own checks never run (see release.yml).
 on:
@@ -75,7 +78,7 @@ jobs:
           TRIVY: aquasec/trivy:0.70.0
         run: |
           run() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock             -v "${PWD}:/out" -v "${HOME}/.cache/trivy:/root/.cache/trivy" "${TRIVY}" "$@"; }
-          run image --scanners vuln --format sarif --output /out/trivy.sarif "${TARGET}"
+          run image --scanners vuln --severity HIGH,CRITICAL --format sarif --output /out/trivy.sarif "${TARGET}"
           run image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed             --format table --output /out/trivy.txt "${TARGET}"
           run image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed             --format json --output /out/trivy.json "${TARGET}"
           count=$(jq '[.Results[]?.Vulnerabilities[]?] | length' trivy.json)
